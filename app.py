@@ -308,7 +308,10 @@ def main():
                     output_dict=True
                 )
                 report_df = pd.DataFrame(report_dict).transpose().round(4)
-                st.dataframe(report_df.style.background_gradient(cmap="Blues", subset=["precision", "recall", "f1-score"]), use_container_width=True)
+                try:
+                    st.dataframe(report_df.style.background_gradient(cmap="Blues", subset=["precision", "recall", "f1-score"]), use_container_width=True)
+                except Exception:
+                    st.dataframe(report_df, use_container_width=True)
 
                 st.info(
                     f"**Analysis Insight:** Out of {len(y_true)} evaluated test customers, "
@@ -336,11 +339,14 @@ def main():
             benchmark_df = pd.DataFrame.from_dict(stored_metrics, orient="index")
             benchmark_df = benchmark_df[["Accuracy", "AUC", "Precision", "Recall", "F1", "MCC"]]
 
-            # Highlight max values
-            st.dataframe(
-                benchmark_df.style.highlight_max(axis=0, color="#D1FAE5"),
-                use_container_width=True
-            )
+            # Display benchmark table
+            try:
+                st.dataframe(
+                    benchmark_df.style.highlight_max(axis=0, color="#D1FAE5"),
+                    use_container_width=True
+                )
+            except Exception:
+                st.dataframe(benchmark_df, use_container_width=True)
 
             # Visual Comparison Chart
             st.markdown("#### Visual Metric Comparison")
