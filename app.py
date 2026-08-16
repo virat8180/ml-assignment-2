@@ -271,7 +271,12 @@ def main():
         # ---------------------------------------------------------------------
         # Section 2: Confusion Matrix & Classification Report
         # ---------------------------------------------------------------------
-        tab1, tab2, tab3 = st.tabs(["📈 Confusion Matrix & Report", "🔍 Sample Predictions", "🏆 Model Benchmark & Comparison"])
+        tab1, tab2, tab3, tab4 = st.tabs([
+            "📈 Confusion Matrix & Report",
+            "📊 Feature Importance",
+            "🔍 Sample Predictions",
+            "🏆 Model Benchmark & Comparison"
+        ])
 
         with tab1:
             col_cm, col_cr = st.columns([1, 1])
@@ -320,6 +325,74 @@ def main():
                 )
 
         with tab2:
+            st.markdown(f"#### 📊 Feature Importance & Explainability (`{selected_model_name}`)")
+
+            if hasattr(active_model, "feature_importances_"):
+                # Tree-based feature importances
+                fi_df = pd.DataFrame({
+                    "Feature": feature_names,
+                    "Importance": active_model.feature_importances_
+                }).sort_values(by="Importance", ascending=False).head(12)
+
+                col_fi_plot, col_fi_info = st.columns([1.3, 1])
+
+                with col_fi_plot:
+                    fig_fi, ax_fi = plt.subplots(figsize=(7, 4.5))
+                    sns.barplot(data=fi_df, y="Feature", x="Importance", palette="mako", ax=ax_fi)
+                    ax_fi.set_title(f"Top 12 Features ({selected_model_name})", fontsize=12, fontweight="bold")
+                    ax_fi.set_xlabel("Gini Feature Importance", fontsize=10)
+                    plt.tight_layout()
+                    st.pyplot(fig_fi)
+                    plt.close(fig_fi)
+
+                with col_fi_info:
+                    st.markdown("##### 📌 Key Driver Insights")
+                    st.dataframe(fi_df.reset_index(drop=True), use_container_width=True)
+                    st.caption(
+                        "**Interpretation:** Features with higher Gini importance contribute the most to "
+                        "reducing impurity across tree splits. Month-to-month contracts, tenure, and monthly "
+                        "charges consistently rank as top churn drivers."
+                    )
+
+            elif hasattr(active_model, "coef_"):
+                # Linear model coefficients (Odds / Directional Impact)
+                coef_df = pd.DataFrame({
+                    "Feature": feature_names,
+                    "Coefficient": active_model.coef_[0]
+                }).sort_values(by="Coefficient", ascending=False)
+
+                top_positive = coef_df.head(6)
+                top_negative = coef_df.tail(6).iloc[::-1]
+                key_coefs = pd.concat([top_positive, top_negative]).reset_index(drop=True)
+
+                col_fi_plot, col_fi_info = st.columns([1.3, 1])
+
+                with col_fi_plot:
+                    fig_coef, ax_coef = plt.subplots(figsize=(7, 4.5))
+                    colors = ["#EF4444" if c > 0 else "#10B981" for c in key_coefs["Coefficient"]]
+                    sns.barplot(data=key_coefs, y="Feature", x="Coefficient", palette=colors, ax=ax_coef)
+                    ax_coef.set_title("Logistic Regression Feature Weights", fontsize=12, fontweight="bold")
+                    ax_coef.set_xlabel("Log-Odds Impact (Red: Increases Churn, Green: Promotes Retention)", fontsize=9)
+                    plt.tight_layout()
+                    st.pyplot(fig_coef)
+                    plt.close(fig_coef)
+
+                with col_fi_info:
+                    st.markdown("##### 📌 Log-Odds Breakdown")
+                    st.dataframe(key_coefs, use_container_width=True)
+                    st.caption(
+                        "**Interpretation:** Positive coefficients (Red) directly increase the log-odds of a customer churning, "
+                        "while negative coefficients (Green) indicate protective retention factors (e.g. longer tenure and 2-year contracts)."
+                    )
+
+            else:
+                st.info(
+                    f"**Model Mechanics:** `{selected_model_name}` does not use explicit linear coefficients or Gini tree splits. "
+                    f"Instead, it computes class predictions using non-parametric instance distances (kNN) or conditional posterior likelihoods (Naive Bayes) "
+                    f"across all {len(feature_names)} standardized feature dimensions."
+                )
+
+        with tab3:
             st.markdown("#### Sample Predictions vs Ground Truth")
             df_preview = raw_eval_df.copy()
             df_preview["Actual_Churn"] = df_preview["Churn"] if "Churn" in df_preview.columns else "N/A"
@@ -332,7 +405,7 @@ def main():
             display_cols = [c for c in ["customerID", "gender", "tenure", "Contract", "MonthlyCharges", "TotalCharges", "Actual_Churn", "Predicted_Churn", "Churn_Probability", "Result"] if c in df_preview.columns]
             st.dataframe(df_preview[display_cols].head(25), use_container_width=True)
 
-        with tab3:
+        with tab4:
             st.markdown("### 🏆 Comprehensive 5-Model Benchmark (Training Evaluation)")
             st.markdown("Comparison of all 5 classification models evaluated on the held-out test split (1,409 instances):")
 
