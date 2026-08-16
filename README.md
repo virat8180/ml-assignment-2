@@ -33,8 +33,8 @@ The objective of this assignment is to develop, evaluate, and compare multiple s
 ---
 
 ## c. GitHub Repository Link
-- **Repository URL:** `https://github.com/<your-username>/ml-assignment-2` *(Update with your repository URL)*
-- **Live Streamlit App:** `https://<your-app-subdomain>.streamlit.app` *(Update with your Streamlit Cloud URL)*
+- **Repository URL:** `https://github.com/virat8180/ml-assignment-2`
+- **Live Streamlit App:** `https://virat8180-ml-assignment-2.streamlit.app` *(or your custom subdomain)*
 
 ---
 
