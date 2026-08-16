@@ -112,14 +112,31 @@ MODEL_FILES = {
     "Random Forest (Ensemble)": "random_forest.pkl"
 }
 
+
+def patch_sklearn_model(model):
+    """
+    Ensure cross-version compatibility for pickled scikit-learn models
+    (e.g., handles missing monotonic_cst attribute between scikit-learn 1.3/1.4/1.5).
+    """
+    if hasattr(model, "estimators_"):
+        # For ensemble models like RandomForestClassifier
+        for est in model.estimators_:
+            if not hasattr(est, "monotonic_cst"):
+                setattr(est, "monotonic_cst", None)
+    if not hasattr(model, "monotonic_cst"):
+        setattr(model, "monotonic_cst", None)
+    return model
+
+
 @st.cache_resource
 def load_all_artifacts():
-    """Load all pickled models, pre-fitted scaler, and metadata."""
+    """Load all pickled models, pre-fitted scaler, and metadata with cross-version compatibility."""
     models = {}
     for name, filename in MODEL_FILES.items():
         filepath = os.path.join(MODEL_DIR, filename)
         if os.path.exists(filepath):
-            models[name] = joblib.load(filepath)
+            loaded_model = joblib.load(filepath)
+            models[name] = patch_sklearn_model(loaded_model)
         else:
             raise FileNotFoundError(f"Model file not found: {filepath}")
 
@@ -226,9 +243,19 @@ def main():
     active_model = models[selected_model_name]
 
     # Predict
-    y_pred = active_model.predict(X_scaled)
+    active_model = patch_sklearn_model(active_model)
+    try:
+        y_pred = active_model.predict(X_scaled)
+    except AttributeError:
+        active_model = patch_sklearn_model(active_model)
+        y_pred = active_model.predict(X_scaled)
+
     if hasattr(active_model, "predict_proba"):
-        y_proba = active_model.predict_proba(X_scaled)[:, 1]
+        try:
+            y_proba = active_model.predict_proba(X_scaled)[:, 1]
+        except AttributeError:
+            active_model = patch_sklearn_model(active_model)
+            y_proba = active_model.predict_proba(X_scaled)[:, 1]
     else:
         y_proba = y_pred.astype(float)
 
