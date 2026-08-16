@@ -48,10 +48,11 @@ def load_and_clean_data(path: str = "data/raw_dataset.csv"):
     if "Churn" not in df_clean.columns:
         raise ValueError("Target column 'Churn' not found in dataset.")
 
-    y = df_clean["Churn"].map({"Yes": 1, "No": 0})
-    if y.isnull().any():
-        # Handle if already numeric 0/1 or different casing
-        y = df_clean["Churn"].astype(int)
+    churn_str = df_clean["Churn"].astype(str).str.strip().str.lower()
+    if churn_str.isin(["yes", "no"]).any():
+        y = churn_str.map({"yes": 1, "no": 0}).astype(int)
+    else:
+        y = pd.to_numeric(df_clean["Churn"], errors="coerce").fillna(0).astype(int)
 
     X_raw = df_clean.drop(columns=["Churn"])
 
@@ -101,10 +102,11 @@ def preprocess_for_inference(
 
     y = None
     if "Churn" in df_clean.columns:
-        if df_clean["Churn"].dtype == object:
-            y = df_clean["Churn"].map({"Yes": 1, "No": 0})
+        churn_str = df_clean["Churn"].astype(str).str.strip().str.lower()
+        if churn_str.isin(["yes", "no"]).any():
+            y = churn_str.map({"yes": 1, "no": 0}).astype(int)
         else:
-            y = df_clean["Churn"].astype(int)
+            y = pd.to_numeric(df_clean["Churn"], errors="coerce").fillna(0).astype(int)
         df_features = df_clean.drop(columns=["Churn"])
     else:
         df_features = df_clean
